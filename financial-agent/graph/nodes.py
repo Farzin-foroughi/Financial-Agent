@@ -1,83 +1,53 @@
-import os
-from tools.gold import gold_price
-from tools.usd import usd_price
-from tools.btc import btc_price
-from langchain_openai import ChatOpenAI
+"""Legacy nodes shim. Prefer `financial_agent.agent.nodes` node factories."""
 
-api_key = os.getenv("OPENAI_API_KEY")
-llm = ChatOpenAI(model="gpt-4o-mini", api_key=api_key)
+from __future__ import annotations
 
-def detect_intent(state):
-    q = state.get("question", "")
+import sys
+from pathlib import Path
 
-    if "طلا" in q or "gold" in q.lower():
-        return {"intent": "gold"}
+_SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
-    if "دلار" in q or "ارز" in q or "usd" in q.lower():
-        return {"intent": "usd"}
+from financial_agent.agent.llm import OpenAIAnalyzer  # noqa: E402
+from financial_agent.agent.nodes import (  # noqa: E402
+    make_analyst_node,
+    make_detect_intent_node,
+    make_parallel_collect_node,
+    make_single_asset_node,
+)
+from financial_agent.agent.state import FinancialState  # noqa: E402
+from financial_agent.config import get_settings  # noqa: E402
+from financial_agent.connectors.market import LiveMarketDataProvider  # noqa: E402
 
-    if "بیت" in q or "btc" in q.lower() or "bitcoin" in q.lower():
-        return {"intent": "btc"}
-
-    if "تحلیل" in q or "analysis" in q.lower():
-        return {"intent": "analysis"}
-
-    return {"intent": "general"}
+detect_intent = make_detect_intent_node()
 
 
-def gold_node(state):
-    try:
-        return {"gold": gold_price()}
-    except Exception as e:
-        return {"gold": f"خطا در دریافت قیمت طلا: {str(e)}"}
+def gold_node(state: FinancialState) -> FinancialState:
+    return make_single_asset_node("gold", LiveMarketDataProvider(get_settings()))(state)
 
-def usd_node(state):
-    try:
-        return {"usd": usd_price()}
-    except Exception as e:
-        return {"usd": f"خطا در دریافت قیمت دلار: {str(e)}"}
 
-def btc_node(state):
-    try:
-        return {"btc": btc_price()}
-    except Exception as e:
-        return {"btc": f"خطا در دریافت قیمت بیت‌کوین: {str(e)}"}
+def usd_node(state: FinancialState) -> FinancialState:
+    return make_single_asset_node("usd", LiveMarketDataProvider(get_settings()))(state)
 
-def parallel_data_collection(state):
-    """جمع‌آوری داده‌ها به صورت موازی"""
-    result = {}
-    try:
-        result["gold"] = gold_price()
-    except Exception as e:
-        result["gold"] = f"خطا در دریافت قیمت طلا: {str(e)}"
-    
-    try:
-        result["usd"] = usd_price()
-    except Exception as e:
-        result["usd"] = f"خطا در دریافت قیمت دلار: {str(e)}"
-    
-    try:
-        result["btc"] = btc_price()
-    except Exception as e:
-        result["btc"] = f"خطا در دریافت قیمت بیت‌کوین: {str(e)}"
-    
-    return result
 
-def analyst_node(state):
-    prompt = f"""
-    داده‌های فعلی:
+def btc_node(state: FinancialState) -> FinancialState:
+    return make_single_asset_node("btc", LiveMarketDataProvider(get_settings()))(state)
 
-    {state.get('gold', 'در دسترس نیست')}
-    {state.get('usd', 'در دسترس نیست')}
-    {state.get('btc', 'در دسترس نیست')}
 
-    سوال کاربر: {state.get('question', '')}
+def parallel_data_collection(state: FinancialState) -> FinancialState:
+    return make_parallel_collect_node(LiveMarketDataProvider(get_settings()))(state)
 
-    لطفاً یک تحلیل اقتصادی خلاصه و مفید ارائه بده.
-    """
 
-    try:
-        res = llm.invoke(prompt)
-        return {"analysis": res.content}
-    except Exception as e:
-        return {"analysis": f"خطا در تولید تحلیل: {str(e)}"}
+def analyst_node(state: FinancialState) -> FinancialState:
+    return make_analyst_node(OpenAIAnalyzer(get_settings()))(state)
+
+
+__all__ = [
+    "analyst_node",
+    "btc_node",
+    "detect_intent",
+    "gold_node",
+    "parallel_data_collection",
+    "usd_node",
+]

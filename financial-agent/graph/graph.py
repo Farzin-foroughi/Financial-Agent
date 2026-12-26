@@ -1,41 +1,14 @@
-from langgraph.graph import StateGraph
-from .state import FinancialState
-from .nodes import detect_intent, gold_node, usd_node, btc_node, analyst_node, parallel_data_collection
+"""Legacy graph builder shim. Prefer `from financial_agent.agent.graph import build_graph`."""
 
-def build_graph(checkpointer=None):
-    graph = StateGraph(FinancialState)
+from __future__ import annotations
 
-    graph.set_entry_point("detect_intent")
+import sys
+from pathlib import Path
 
-    graph.add_node("detect_intent", detect_intent)
-    graph.add_node("gold_node", gold_node)
-    graph.add_node("usd_node", usd_node)
-    graph.add_node("btc_node", btc_node)
-    graph.add_node("parallel_collect", parallel_data_collection)
-    graph.add_node("analyst_node", analyst_node)
+_SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
-    from .router import route_intent
+from financial_agent.agent.graph import build_graph  # noqa: E402
 
-    # Intent Routing
-    graph.add_conditional_edges(
-        "detect_intent",
-        route_intent,
-        {
-            "gold_node": "gold_node",
-            "usd_node": "usd_node",
-            "btc_node": "btc_node",
-            "analyst_node": "analyst_node",
-            "parallel": "parallel_collect"
-        }
-    )
-
-    graph.add_edge("gold_node", "analyst_node")
-    graph.add_edge("usd_node", "analyst_node")
-    graph.add_edge("btc_node", "analyst_node")
-    graph.add_edge("parallel_collect", "analyst_node")
-
-    graph.set_finish_point("analyst_node")
-
-    if checkpointer:
-        return graph.compile(checkpointer=checkpointer)
-    return graph.compile()
+__all__ = ["build_graph"]

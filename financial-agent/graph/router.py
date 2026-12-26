@@ -1,18 +1,14 @@
-def route_intent(state):
-    intent = state.get("intent", "general")
+"""Legacy router shim. Prefer `from financial_agent.agent.router import route_intent`."""
 
-    if intent == "gold":
-        return "gold_node"
+from __future__ import annotations
 
-    if intent == "usd":
-        return "usd_node"
+import sys
+from pathlib import Path
 
-    if intent == "btc":
-        return "btc_node"
+_SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
-    if intent == "analysis":
-        # اجرا به صورت موازی
-        return "parallel"
+from financial_agent.agent.router import detect_intent_from_question, route_intent  # noqa: E402
 
-    # برای intent های دیگر، مستقیماً به analyst می‌رویم
-    return "analyst_node"
+__all__ = ["detect_intent_from_question", "route_intent"]

@@ -1,41 +1,14 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
-from graph.graph import build_graph
-from fastapi.middleware.cors import CORSMiddleware
-from langgraph.checkpoint.memory import MemorySaver
+"""Legacy FastAPI server shim. Prefer `uvicorn financial_agent.api.server:app`."""
 
-app = FastAPI(title="Financial Agent API")
+from __future__ import annotations
 
-# فعال‌سازی session per-user
-checkpointer = MemorySaver()
-graph_app = build_graph(checkpointer=checkpointer)
+import sys
+from pathlib import Path
 
-# CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
+_SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
-class Question(BaseModel):
-    thread_id: str
-    question: str
+from financial_agent.api.server import app, create_app  # noqa: E402
 
-
-@app.post("/ask")
-async def ask(data: Question):
-    config = {"configurable": {"thread_id": data.thread_id}}
-    result = graph_app.invoke(
-        {"question": data.question},
-        config=config
-    )
-    return {"result": result}
-
-
-@app.get("/status/{thread_id}")
-async def status(thread_id: str):
-    config = {"configurable": {"thread_id": thread_id}}
-    state = graph_app.get_state(config)
-    return {"state": state.values if state else None}
+__all__ = ["app", "create_app"]
